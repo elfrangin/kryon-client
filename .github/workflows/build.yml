@@ -1,0 +1,35 @@
+# Builds the Mac and Linux launchers from the app.zip of the release
+# and attaches them to the same release. Run it by hand after each new exe-level change.
+name: build
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            args: --mac
+            files: dist/KryonLauncher.dmg
+          - os: ubuntu-latest
+            args: --linux
+            files: dist/KryonLauncher.AppImage dist/kryon-launcher.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: |
+          curl -fsSL -o app.zip https://github.com/${{ github.repository }}/releases/download/v1.2.4/app.zip
+          unzip -q app.zip -d app
+      - working-directory: app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          npm install
+          npx electron-builder ${{ matrix.args }} --publish never
+      - working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.2.4 ${{ matrix.files }} --clobber -R ${{ github.repository }}
